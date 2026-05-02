@@ -1,0 +1,1732 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KSC — Kontrollü Sıkıştırma ile Entropi Artırımlı Veri Koruma</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,200;0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --white: #ffffff;
+    --gray-50: #f8f9fb;
+    --gray-100: #f0f2f5;
+    --gray-200: #e2e6ec;
+    --gray-400: #9aa3b0;
+    --gray-600: #5a6374;
+    --gray-800: #2c3240;
+    --gray-900: #1a1f2e;
+    --blue-50: #eef4ff;
+    --blue-100: #dce9ff;
+    --blue-200: #b3cfff;
+    --blue-400: #5b9aff;
+    --blue-500: #3578f0;
+    --blue-600: #1a5cd4;
+    --glass-bg: rgba(255,255,255,0.62);
+    --glass-border: rgba(255,255,255,0.8);
+    --glass-shadow: 0 8px 40px rgba(53,120,240,0.06), 0 2px 8px rgba(0,0,0,0.04);
+    --glass-hover: rgba(255,255,255,0.82);
+    --font-main: 'DM Sans', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--font-main);
+    background: var(--gray-50);
+    color: var(--gray-800);
+    line-height: 1.65;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ─── BACKGROUND CANVAS ─── */
+  .bg-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background:
+      radial-gradient(ellipse 70% 50% at 15% 20%, rgba(180,210,255,0.22) 0%, transparent 70%),
+      radial-gradient(ellipse 60% 60% at 85% 10%, rgba(200,225,255,0.16) 0%, transparent 65%),
+      radial-gradient(ellipse 80% 40% at 50% 90%, rgba(220,235,255,0.12) 0%, transparent 70%),
+      linear-gradient(160deg, #f4f7fc 0%, #eef2f9 40%, #f0f4fb 100%);
+    pointer-events: none;
+  }
+
+  .bg-orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.35;
+    animation: drift 20s ease-in-out infinite alternate;
+  }
+  .bg-orb-1 { width: 600px; height: 600px; background: rgba(91,154,255,0.15); top: -100px; right: -100px; animation-delay: 0s; }
+  .bg-orb-2 { width: 400px; height: 400px; background: rgba(100,170,255,0.10); bottom: 10%; left: -80px; animation-delay: -7s; }
+  .bg-orb-3 { width: 300px; height: 300px; background: rgba(140,190,255,0.12); top: 40%; right: 20%; animation-delay: -14s; }
+
+  @keyframes drift {
+    from { transform: translate(0,0) scale(1); }
+    to { transform: translate(30px, 20px) scale(1.05); }
+  }
+
+  /* ─── LAYOUT ─── */
+  .wrapper { position: relative; z-index: 1; }
+
+  /* ─── NAV ─── */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 48px;
+    height: 64px;
+    background: rgba(244,247,252,0.72);
+    backdrop-filter: blur(20px) saturate(1.4);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+    border-bottom: 1px solid rgba(255,255,255,0.7);
+    box-shadow: 0 1px 0 rgba(53,120,240,0.06), 0 4px 20px rgba(0,0,0,0.03);
+  }
+
+  .nav-logo {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0.2em;
+    color: var(--blue-600);
+    text-transform: uppercase;
+  }
+
+  .nav-links {
+    display: flex;
+    gap: 36px;
+    list-style: none;
+  }
+
+  .nav-links a {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--gray-600);
+    text-decoration: none;
+    letter-spacing: 0.03em;
+    transition: color 0.3s ease;
+    position: relative;
+  }
+  .nav-links a::after {
+    content: '';
+    position: absolute;
+    bottom: -2px; left: 0;
+    width: 0; height: 1px;
+    background: var(--blue-500);
+    transition: width 0.3s ease;
+  }
+  .nav-links a:hover { color: var(--blue-600); }
+  .nav-links a:hover::after { width: 100%; }
+
+  /* ─── GLASS CARD ─── */
+  .glass {
+    background: var(--glass-bg);
+    backdrop-filter: blur(24px) saturate(1.6);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+    border: 1px solid var(--glass-border);
+    border-radius: 20px;
+    box-shadow: var(--glass-shadow);
+    transition: background 0.4s ease, box-shadow 0.4s ease, transform 0.4s ease;
+  }
+  .glass:hover {
+    background: var(--glass-hover);
+    box-shadow: 0 12px 60px rgba(53,120,240,0.10), 0 2px 8px rgba(0,0,0,0.05);
+    transform: translateY(-2px);
+  }
+
+  /* ─── SECTIONS ─── */
+  section { padding: 96px 0; }
+
+  .container {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 0 48px;
+  }
+
+  /* ─── HERO ─── */
+  #hero {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    padding-top: 64px;
+  }
+
+  .hero-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 32px;
+    max-width: 720px;
+  }
+
+  .hero-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 16px;
+    background: rgba(53,120,240,0.08);
+    border: 1px solid rgba(53,120,240,0.18);
+    border-radius: 100px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    color: var(--blue-600);
+    text-transform: uppercase;
+  }
+  .hero-tag-dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--blue-500);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  .hero-title {
+    font-size: clamp(40px, 6vw, 68px);
+    font-weight: 200;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    color: var(--gray-900);
+  }
+  .hero-title strong {
+    font-weight: 500;
+    background: linear-gradient(135deg, var(--blue-600) 0%, var(--blue-400) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero-desc {
+    font-size: 17px;
+    font-weight: 300;
+    color: var(--gray-600);
+    line-height: 1.75;
+    max-width: 560px;
+  }
+
+  .hero-cta-group { display: flex; gap: 14px; flex-wrap: wrap; }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 28px;
+    background: linear-gradient(135deg, var(--blue-500) 0%, var(--blue-600) 100%);
+    color: white;
+    font-family: var(--font-main);
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    text-decoration: none;
+    box-shadow: 0 4px 20px rgba(53,120,240,0.28), inset 0 1px 0 rgba(255,255,255,0.15);
+    transition: all 0.35s ease;
+  }
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 32px rgba(53,120,240,0.38), inset 0 1px 0 rgba(255,255,255,0.2);
+  }
+
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 28px;
+    background: rgba(255,255,255,0.6);
+    color: var(--gray-700, #3d4555);
+    font-family: var(--font-main);
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    border: 1px solid rgba(53,120,240,0.2);
+    border-radius: 12px;
+    cursor: pointer;
+    text-decoration: none;
+    backdrop-filter: blur(12px);
+    transition: all 0.35s ease;
+  }
+  .btn-ghost:hover {
+    background: rgba(255,255,255,0.9);
+    border-color: rgba(53,120,240,0.35);
+    transform: translateY(-2px);
+  }
+
+  .hero-stats {
+    display: flex;
+    gap: 40px;
+    padding-top: 16px;
+    border-top: 1px solid var(--gray-200);
+    width: 100%;
+  }
+  .stat-item { display: flex; flex-direction: column; gap: 2px; }
+  .stat-value {
+    font-size: 26px;
+    font-weight: 300;
+    letter-spacing: -0.04em;
+    color: var(--gray-900);
+  }
+  .stat-value span { font-weight: 500; color: var(--blue-500); }
+  .stat-label {
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 0.08em;
+    color: var(--gray-400);
+    text-transform: uppercase;
+  }
+
+  /* ─── SECTION HEADERS ─── */
+  .section-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--blue-500);
+    margin-bottom: 12px;
+  }
+
+  .section-title {
+    font-size: clamp(28px, 4vw, 44px);
+    font-weight: 200;
+    letter-spacing: -0.03em;
+    color: var(--gray-900);
+    line-height: 1.15;
+    margin-bottom: 16px;
+  }
+  .section-title strong { font-weight: 500; }
+
+  .section-sub {
+    font-size: 16px;
+    font-weight: 300;
+    color: var(--gray-600);
+    line-height: 1.7;
+    max-width: 560px;
+    margin-bottom: 56px;
+  }
+
+  /* ─── DIVIDER ─── */
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gray-200) 30%, var(--gray-200) 70%, transparent);
+    margin: 0 48px;
+  }
+
+  /* ─── PROBLEM CARDS ─── */
+  .problem-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+  }
+
+  .problem-card {
+    padding: 32px 36px;
+  }
+
+  .problem-num {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    color: var(--blue-400);
+    margin-bottom: 14px;
+  }
+
+  .problem-card h3 {
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--gray-900);
+    margin-bottom: 10px;
+    letter-spacing: -0.01em;
+  }
+
+  .problem-card p {
+    font-size: 14px;
+    font-weight: 300;
+    color: var(--gray-600);
+    line-height: 1.7;
+  }
+
+  /* ─── SOLUTION ─── */
+  .solution-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+  }
+
+  .solution-card {
+    padding: 36px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .solution-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--blue-400), var(--blue-200), transparent);
+    border-radius: 20px 20px 0 0;
+  }
+
+  .solution-icon {
+    width: 40px; height: 40px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(53,120,240,0.08);
+    border: 1px solid rgba(53,120,240,0.15);
+    border-radius: 12px;
+    margin-bottom: 18px;
+    font-size: 18px;
+  }
+
+  .solution-card h3 {
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--gray-900);
+    margin-bottom: 10px;
+    letter-spacing: -0.01em;
+  }
+
+  .solution-card p {
+    font-size: 14px;
+    font-weight: 300;
+    color: var(--gray-600);
+    line-height: 1.75;
+  }
+
+  /* ─── PRODUCT TABS ─── */
+  .product-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+  }
+
+  .tab-btn {
+    padding: 8px 20px;
+    background: rgba(255,255,255,0.5);
+    border: 1px solid var(--gray-200);
+    border-radius: 100px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--gray-600);
+    cursor: pointer;
+    transition: all 0.3s ease;
+    font-family: var(--font-main);
+  }
+  .tab-btn.active, .tab-btn:hover {
+    background: rgba(53,120,240,0.08);
+    border-color: rgba(53,120,240,0.3);
+    color: var(--blue-600);
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .product-content {
+    padding: 40px 44px;
+  }
+
+  .product-content h3 {
+    font-size: 22px;
+    font-weight: 300;
+    color: var(--gray-900);
+    letter-spacing: -0.02em;
+    margin-bottom: 14px;
+  }
+
+  .product-content p {
+    font-size: 15px;
+    font-weight: 300;
+    color: var(--gray-600);
+    line-height: 1.75;
+    margin-bottom: 24px;
+  }
+
+  .trl-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 18px;
+    background: rgba(53,120,240,0.06);
+    border: 1px solid rgba(53,120,240,0.18);
+    border-radius: 100px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--blue-600);
+  }
+
+  /* ─── TECH TABLE ─── */
+  .tech-table-wrap {
+    overflow-x: auto;
+    border-radius: 20px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
+  }
+
+  thead th {
+    padding: 14px 20px;
+    background: rgba(53,120,240,0.06);
+    font-weight: 500;
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    color: var(--blue-600);
+    border-bottom: 1px solid rgba(53,120,240,0.12);
+    text-align: left;
+    white-space: nowrap;
+  }
+  thead th:first-child { border-radius: 0; }
+
+  tbody tr {
+    transition: background 0.2s ease;
+  }
+  tbody tr:hover { background: rgba(53,120,240,0.03); }
+
+  tbody td {
+    padding: 14px 20px;
+    border-bottom: 1px solid rgba(226,230,236,0.6);
+    color: var(--gray-700, #3d4555);
+    font-weight: 300;
+    vertical-align: top;
+    line-height: 1.5;
+  }
+
+  tbody td:first-child {
+    font-weight: 500;
+    color: var(--gray-800);
+    font-size: 12px;
+    letter-spacing: 0.02em;
+  }
+
+  .ksc-col {
+    color: var(--blue-600) !important;
+    font-weight: 500 !important;
+    font-family: var(--font-mono);
+    font-size: 12px !important;
+  }
+
+  tbody tr:last-child td { border-bottom: none; }
+
+  /* ─── MARKET ─── */
+  .market-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+    margin-bottom: 32px;
+  }
+
+  .market-card {
+    padding: 32px 36px;
+  }
+
+  .market-sector {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--blue-400);
+    margin-bottom: 10px;
+  }
+
+  .market-size {
+    font-size: 32px;
+    font-weight: 200;
+    letter-spacing: -0.04em;
+    color: var(--gray-900);
+    margin-bottom: 4px;
+  }
+  .market-size span { font-weight: 500; color: var(--blue-500); }
+
+  .market-cagr {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--gray-400);
+    margin-bottom: 12px;
+  }
+
+  .market-card p {
+    font-size: 13px;
+    font-weight: 300;
+    color: var(--gray-600);
+    line-height: 1.65;
+  }
+
+  .tam-block {
+    padding: 40px 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 32px;
+  }
+
+  .tam-left h3 {
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--gray-400);
+    margin-bottom: 8px;
+  }
+  .tam-left .tam-val {
+    font-size: 52px;
+    font-weight: 200;
+    letter-spacing: -0.05em;
+    color: var(--gray-900);
+    line-height: 1;
+  }
+  .tam-left .tam-val span { font-weight: 500; color: var(--blue-500); }
+
+  .tam-right {
+    font-size: 14px;
+    font-weight: 300;
+    color: var(--gray-600);
+    line-height: 1.7;
+    max-width: 360px;
+    text-align: right;
+  }
+
+  /* ─── REVENUE MODEL ─── */
+  .revenue-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    margin-bottom: 20px;
+  }
+  .revenue-row-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+  }
+
+  .revenue-card {
+    padding: 28px 32px;
+  }
+
+  .rev-tier {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .rev-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+  }
+
+  .rev-tier-name {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--blue-500);
+  }
+
+  .revenue-card h3 {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--gray-900);
+    margin-bottom: 8px;
+    letter-spacing: -0.01em;
+  }
+
+  .rev-price {
+    font-size: 22px;
+    font-weight: 200;
+    letter-spacing: -0.03em;
+    color: var(--gray-900);
+    margin-bottom: 10px;
+  }
+
+  .revenue-card p {
+    font-size: 13px;
+    font-weight: 300;
+    color: var(--gray-600);
+    line-height: 1.65;
+  }
+
+  /* ─── FINANCIALS ─── */
+  .fin-table-wrap {
+    border-radius: 20px;
+    overflow: hidden;
+    margin-bottom: 32px;
+  }
+
+  .fin-highlights {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+
+  .fin-card {
+    padding: 28px 32px;
+    text-align: center;
+  }
+
+  .fin-label {
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--gray-400);
+    margin-bottom: 8px;
+  }
+
+  .fin-val {
+    font-size: 36px;
+    font-weight: 200;
+    letter-spacing: -0.04em;
+    color: var(--gray-900);
+  }
+  .fin-val span { font-weight: 500; color: var(--blue-500); }
+
+  .fin-note {
+    font-size: 12px;
+    color: var(--gray-400);
+    margin-top: 4px;
+  }
+
+  /* ─── ROADMAP ─── */
+  .roadmap-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    position: relative;
+  }
+  .roadmap-list::before {
+    content: '';
+    position: absolute;
+    left: 130px;
+    top: 0; bottom: 0;
+    width: 1px;
+    background: linear-gradient(180deg, transparent, var(--gray-200) 10%, var(--gray-200) 90%, transparent);
+  }
+
+  .roadmap-item {
+    display: flex;
+    gap: 0;
+    padding: 24px 0;
+    position: relative;
+    align-items: flex-start;
+  }
+
+  .rm-period {
+    width: 130px;
+    flex-shrink: 0;
+    padding-right: 32px;
+    text-align: right;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: var(--gray-400);
+    padding-top: 4px;
+  }
+
+  .rm-dot {
+    position: relative;
+    flex-shrink: 0;
+    margin-right: 28px;
+    margin-top: 4px;
+  }
+  .rm-dot::before {
+    content: '';
+    display: block;
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    background: var(--blue-400);
+    border: 2px solid var(--white);
+    box-shadow: 0 0 0 1px var(--blue-200);
+  }
+
+  .rm-content { flex: 1; }
+
+  .rm-phase {
+    display: inline-flex;
+    padding: 3px 12px;
+    background: rgba(53,120,240,0.07);
+    border: 1px solid rgba(53,120,240,0.14);
+    border-radius: 100px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--blue-600);
+    margin-bottom: 10px;
+  }
+
+  .rm-content h3 {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--gray-900);
+    margin-bottom: 8px;
+    letter-spacing: -0.01em;
+  }
+
+  .rm-bullets {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .rm-bullets li {
+    font-size: 13px;
+    font-weight: 300;
+    color: var(--gray-600);
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .rm-bullets li::before {
+    content: '–';
+    color: var(--blue-300, #8ab8ff);
+    flex-shrink: 0;
+  }
+
+  /* ─── COMPETITOR ─── */
+  .comp-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+  }
+
+  .comp-card {
+    padding: 32px 36px;
+  }
+
+  .comp-card h3 {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--gray-900);
+    margin-bottom: 10px;
+    letter-spacing: -0.01em;
+  }
+
+  .comp-card p {
+    font-size: 14px;
+    font-weight: 300;
+    color: var(--gray-600);
+    line-height: 1.7;
+  }
+
+  .comp-tag {
+    display: inline-block;
+    margin-bottom: 12px;
+    padding: 4px 12px;
+    background: rgba(53,120,240,0.06);
+    border: 1px solid rgba(53,120,240,0.15);
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--blue-500);
+  }
+
+  /* ─── INVESTMENT ─── */
+  .inv-hero {
+    text-align: center;
+    padding: 56px 48px 48px;
+    margin-bottom: 24px;
+  }
+
+  .inv-hero h2 {
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--gray-400);
+    margin-bottom: 16px;
+  }
+
+  .inv-amount {
+    font-size: 72px;
+    font-weight: 200;
+    letter-spacing: -0.06em;
+    color: var(--gray-900);
+    line-height: 1;
+    margin-bottom: 10px;
+  }
+  .inv-amount span { font-weight: 500; color: var(--blue-500); }
+
+  .inv-note { font-size: 15px; font-weight: 300; color: var(--gray-600); }
+
+  .inv-use-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+    margin-bottom: 24px;
+  }
+
+  .inv-use-card {
+    padding: 28px 32px;
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+  }
+
+  .inv-pct {
+    font-size: 32px;
+    font-weight: 200;
+    letter-spacing: -0.04em;
+    color: var(--blue-500);
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .inv-use-text h4 {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--gray-900);
+    margin-bottom: 6px;
+    letter-spacing: -0.01em;
+  }
+
+  .inv-use-text p {
+    font-size: 13px;
+    font-weight: 300;
+    color: var(--gray-600);
+    line-height: 1.6;
+  }
+
+  .roi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+
+  .roi-card {
+    padding: 24px 20px;
+    text-align: center;
+  }
+
+  .roi-label {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--gray-400);
+    margin-bottom: 8px;
+  }
+
+  .roi-val {
+    font-size: 26px;
+    font-weight: 200;
+    letter-spacing: -0.04em;
+    color: var(--gray-900);
+  }
+  .roi-val span { font-weight: 500; color: var(--blue-500); }
+
+  /* ─── FOOTER ─── */
+  footer {
+    padding: 48px;
+    text-align: center;
+    border-top: 1px solid var(--gray-200);
+    position: relative;
+    z-index: 1;
+  }
+
+  .footer-logo {
+    font-family: var(--font-mono);
+    font-size: 18px;
+    font-weight: 400;
+    letter-spacing: 0.2em;
+    color: var(--blue-600);
+    margin-bottom: 8px;
+  }
+
+  .footer-tagline {
+    font-size: 13px;
+    font-weight: 300;
+    color: var(--gray-400);
+    letter-spacing: 0.02em;
+  }
+
+  /* ─── ANIMATIONS ─── */
+  .fade-up {
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+  .fade-up.visible { opacity: 1; transform: translateY(0); }
+
+  .stagger-1 { transition-delay: 0.05s; }
+  .stagger-2 { transition-delay: 0.12s; }
+  .stagger-3 { transition-delay: 0.19s; }
+  .stagger-4 { transition-delay: 0.26s; }
+  .stagger-5 { transition-delay: 0.33s; }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 768px) {
+    nav { padding: 0 24px; }
+    .nav-links { display: none; }
+    .container { padding: 0 24px; }
+    section { padding: 72px 0; }
+    .hero-stats { flex-wrap: wrap; gap: 24px; }
+    .problem-grid, .solution-grid, .market-grid, .comp-grid,
+    .inv-use-grid, .revenue-grid { grid-template-columns: 1fr; }
+    .revenue-row-2 { grid-template-columns: 1fr; }
+    .fin-highlights { grid-template-columns: 1fr; }
+    .roi-grid { grid-template-columns: repeat(2,1fr); }
+    .tam-block { flex-direction: column; }
+    .tam-right { text-align: left; }
+    .roadmap-list::before { left: 80px; }
+    .rm-period { width: 80px; font-size: 10px; }
+    .inv-amount { font-size: 48px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-canvas"></div>
+<div class="bg-orb bg-orb-1"></div>
+<div class="bg-orb bg-orb-2"></div>
+<div class="bg-orb bg-orb-3"></div>
+
+<div class="wrapper">
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">KSC</div>
+  <ul class="nav-links">
+    <li><a href="#problem">Problem</a></li>
+    <li><a href="#solution">Çözüm</a></li>
+    <li><a href="#product">Ürün</a></li>
+    <li><a href="#market">Pazar</a></li>
+    <li><a href="#financials">Finansal</a></li>
+    <li><a href="#roadmap">Roadmap</a></li>
+    <li><a href="#investment">Yatırım</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="container">
+    <div class="hero-inner">
+      <div class="hero-tag fade-up">
+        <div class="hero-tag-dot"></div>
+        Yatırımcı Sunumu · 2026
+      </div>
+
+      <h1 class="hero-title fade-up stagger-1">
+        Veriyi <strong>korurken</strong><br>küçülten teknoloji
+      </h1>
+
+      <p class="hero-desc fade-up stagger-2">
+        KSC, geleneksel şifrelemenin en büyük handikabını — çıktı boyutundaki kontrolsüz büyümeyi — tersine çeviriyor. Entropi artırımı ve kontrollü sıkıştırmayı tek bir matematiksel süreçte birleştiriyor.
+      </p>
+
+      <div class="hero-cta-group fade-up stagger-3">
+        <a href="#investment" class="btn-primary">Yatırım Detayları →</a>
+        <a href="#product" class="btn-ghost">Teknolojiyi İncele</a>
+      </div>
+
+      <div class="hero-stats fade-up stagger-4">
+        <div class="stat-item">
+          <div class="stat-value"><span>%5–20</span></div>
+          <div class="stat-label">Daha Küçük Çıktı</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value">10–<span>20</span> KB</div>
+          <div class="stat-label">RAM Tüketimi</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value"><span>$80M</span></div>
+          <div class="stat-label">Yıl 5 Gelir Hedefi</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value"><span>TRL</span> 3</div>
+          <div class="stat-label">Teknoloji Olgunluğu</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- PROBLEM -->
+<section id="problem">
+  <div class="container">
+    <div class="section-eyebrow fade-up">01 — Problem</div>
+    <h2 class="section-title fade-up stagger-1">Mevcut güvenlik paradigmasının <strong>beş kırık noktası</strong></h2>
+    <p class="section-sub fade-up stagger-2">Güvenlik artışı, veri boyutu ve işlem yükü maliyetine doğrudan çevrilen bugünkü sistemler; depolama, bant genişliği ve gizlilik üçgeninde çözülemeyen çelişkiler yaratıyor.</p>
+
+    <div class="problem-grid">
+      <div class="glass problem-card fade-up stagger-1">
+        <div class="problem-num">01</div>
+        <h3>Boyut ve Maliyet Patlaması</h3>
+        <p>AES, Blowfish ve ChaCha20 gibi algoritmalar koruma sağlarken verinin boyutunu önemli ölçüde artırıyor. Yüksek güvenlikli şifreleme ile küçük dosya boyutu hedefleri mevcut yaklaşımda birbirini dışlıyor; kurumlar ya pahalı depolama yatırımlarına ya da veriyi şifresiz bırakma riskine zorlanıyor.</p>
+      </div>
+      <div class="glass problem-card fade-up stagger-2">
+        <div class="problem-num">02</div>
+        <h3>Yüksek Öngörülebilirlik</h3>
+        <p>Tüm yaygın şifreleme algoritmaları deterministik yapıdadır: aynı girdi ve anahtar, her zaman aynı şifreli metni üretir. Bu yapı, şifreli metin analizi (cryptanalysis) ve desen tanıma teknikleriyle saldırılara zemin hazırlıyor; özellikle standart antetli dosyalar için ciddi ipuçları sunuyor.</p>
+      </div>
+      <div class="glass problem-card fade-up stagger-3">
+        <div class="problem-num">03</div>
+        <h3>Metadata Sızıntısı</h3>
+        <p>Güçlü şifreleme kullanılsa dahi şifrelenmiş verinin varlığı tespit edilebilir durumda. Bir saldırgan içeriği çözemese bile hangi verilerin korunduğunu, hangi zamanlarda hassas iletişim yapıldığını belirleyebiliyor. Siber istihbaratta metadata çoğu zaman içerikten daha değerli.</p>
+      </div>
+      <div class="glass problem-card fade-up stagger-4">
+        <div class="problem-num">04</div>
+        <h3>IoT'de Kaynak Yetersizliği</h3>
+        <p>Milyarlarca IoT cihazı 8–32 bit mikrodenetleyiciler ve birkaç on KB RAM ile çalışıyor. Standart şifreleme algoritmaları bu kısıtlı kaynaklarda ya çalıştırılamıyor ya da performansı kabul edilemez seviyelere düşürüyor. Üreticiler güvenlik ile performans arasında zorlu bir tercih yapıyor.</p>
+      </div>
+      <div class="glass problem-card fade-up stagger-5" style="grid-column: 1 / -1;">
+        <div class="problem-num">05</div>
+        <h3>Rakip Çözümlerdeki Uyumsuzluk</h3>
+        <p>SIMON, SPECK, PRESENT gibi hafif alternatifler kaynak tüketimini optimize etse de ya deterministik yapılarını koruyor, ya metadata gizleme özelliği sunmuyor ya da çıktı boyutunu küçültme yeteneğine sahip değil. Piyasada güçlü koruma, küçük boyut ve düşük işlem yükünü aynı anda karşılayan tek bir çözüm yok.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SOLUTION -->
+<section id="solution" style="padding-top: 0;">
+  <div class="container">
+    <div class="section-eyebrow fade-up">02 — Çözüm</div>
+    <h2 class="section-title fade-up stagger-1">"Önce sıkıştır, sonra şifrele" <strong>paradigmasını kıran</strong> mimari</h2>
+    <p class="section-sub fade-up stagger-2">KSC, sıkıştırma ve entropi artırma işlemlerini ayrı iki süreç olarak değil; iç içe, bütünleşmiş tek bir algoritmik akış olarak birleştiriyor.</p>
+
+    <div class="solution-grid">
+      <div class="glass solution-card fade-up stagger-1">
+        <div class="solution-icon">⟁</div>
+        <h3>Entropi-Tabanlı Boyut Optimizasyonu</h3>
+        <p>Veriyi sıkıştırmadan önce istatistiksel düzenlilikler analiz edilerek entropi seviyesi hedeflenen değere ayarlanıyor. Ön dönüşüm (pre-transformation) sayesinde her türlü girdi için tutarlı sıkıştırma oranları elde ediliyor. Test sonuçlarında çıktı boyutu girdi boyutunun yalnızca %5–20 fazlasında tutuluyor; bazı durumlarda şifreli çıktı orijinalden dahi küçük olabiliyor.</p>
+      </div>
+      <div class="glass solution-card fade-up stagger-2">
+        <div class="solution-icon">◈</div>
+        <h3>Kontrollü Gürültü Enjeksiyonu</h3>
+        <p>Çıktı veri yapısını doğal gürültüden (thermal noise, shot noise) istatistiksel olarak ayırt edilemez hale getiren mekanizma, metadata sızıntısı problemini tamamen ortadan kaldırıyor. Korunan veri, depolama ortamında ya da ağ trafiğinde rastlantısal gürültü parçacıklarından farksız görünüyor; düşmanın hedef alacağı bir sinyal bırakmıyor.</p>
+      </div>
+      <div class="glass solution-card fade-up stagger-3">
+        <div class="solution-icon">⬡</div>
+        <h3>Tersinir Çok Katmanlı Dönüşüm</h3>
+        <p>Güvenlik seviyesini ve çıktı boyutunu kullanıcı ihtiyacına göre dinamik ayarlamaya olanak tanıyan esnek mimari. Entropi artırımından kontrollü gürültüye, seçici sıkıştırmadan anahtarlı dönüşümlere farklı katmanlar bağımsız işlevler üstleniyor. Yüksek gizlilik için 20 katman, sadece hız için 1 katman tercih edilebiliyor.</p>
+      </div>
+      <div class="glass solution-card fade-up stagger-4">
+        <div class="solution-icon">◎</div>
+        <h3>Düşük Kaynak — Platform Bağımsızlığı</h3>
+        <p>ARM Cortex-M, ESP32, RISC-V gibi düşük güçlü mikrodenetleyicilerde yalnızca 10–20 KB RAM ile sorunsuz çalışacak şekilde optimize ediliyor. Yazılım tabanlı olması nedeniyle özel donanım yongasına (HSM, TPM) ihtiyaç duymuyor. Mevcut milyarlarca IoT cihazına herhangi bir donanım değişikliği gerekmeksizin sofistike koruma getirilebiliyor.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRODUCT -->
+<section id="product" style="padding-top: 0;">
+  <div class="container">
+    <div class="section-eyebrow fade-up">03 — Ürün &amp; Teknoloji</div>
+    <h2 class="section-title fade-up stagger-1">Çok katmanlı <strong>ticari sunum modeli</strong></h2>
+    <p class="section-sub fade-up stagger-2">Farklı müşteri segmentlerine ve teknik gereksinimlere uygun, modüler ve esnek dağıtım seçenekleri.</p>
+
+    <div class="product-tabs fade-up stagger-3">
+      <button class="tab-btn active" onclick="showTab('sdk')">API / SDK</button>
+      <button class="tab-btn" onclick="showTab('cli')">CLI Aracı</button>
+      <button class="tab-btn" onclick="showTab('gui')">GUI Uygulaması</button>
+      <button class="tab-btn" onclick="showTab('oem')">OEM / Gömülü</button>
+      <button class="tab-btn" onclick="showTab('saas')">On-Premise & SaaS</button>
+    </div>
+
+    <div id="tab-sdk" class="tab-panel active">
+      <div class="glass product-content fade-up">
+        <h3>Yazılım Kütüphanesi (API / SDK)</h3>
+        <p>C, C++, Rust ve Python dillerinde yazılmış yazılım geliştirme kitleri ile KSC algoritması, geliştiricilerin kendi uygulamalarına entegre edebilecekleri bir kütüphane olarak sunuluyor. Kapsamlı dökümantasyon, API anahtarları ve test araçlarıyla birlikte lisanslanıyor. Geliştirici ekosisteminde hızlı benimseme ve topluluk büyümesi için temel sunum modelini oluşturuyor.</p>
+        <div class="trl-badge">TRL 3 → Hedef: TRL 5–6 (12 ay)</div>
+      </div>
+    </div>
+
+    <div id="tab-cli" class="tab-panel">
+      <div class="glass product-content">
+        <h3>Platformlar Arası CLI Arayüzü</h3>
+        <p>KSC'nin gücünü gösteren ve geliştiricilerin komut satırı üzerinden dosya veya veri akışlarını dönüştürebilmelerine olanak tanıyan platformlar arası komut satırı aracı. Linux, macOS ve Windows'ta çalışacak şekilde geliştiriliyor. Mevcut durumda prototip seviyesinde çalışan CLI aracı ve birkaç test senaryosu başarıyla tamamlandı.</p>
+        <div class="trl-badge">Prototip Mevcut — İlk Laboratuvar Testleri Tamamlandı</div>
+      </div>
+    </div>
+
+    <div id="tab-gui" class="tab-panel">
+      <div class="glass product-content">
+        <h3>Kullanıcı Dostu GUI Uygulaması</h3>
+        <p>Teknik bilgisi daha az olan son kullanıcılar ve kurumsal çalışanlar için tasarlanmış, sürükle-bırak mantığıyla çalışan grafik kullanıcı arayüzü. Kullanıcılar sürükledikleri dosyaları birkaç tıklama ile KSC koruması altına alabiliyor, korunan dosyaları aynı arayüzden çözümleyebiliyor. Windows, macOS ve Linux için geliştirilecek.</p>
+        <div class="trl-badge">Roadmap: 2027 Q2 – 2028 Q1</div>
+      </div>
+    </div>
+
+    <div id="tab-oem" class="tab-panel">
+      <div class="glass product-content">
+        <h3>Gömülü Sistem / OEM Entegrasyonu</h3>
+        <p>KSC algoritmasının bir donanım veya yazılım ürününe gömülü olarak satılmasını hedefleyen OEM lisans modeli. Bir IoT cihazı üreticisi KSC'yi kendi ürününün bellenimine (firmware) entegre ederek ürününü "KSC ile güvence altına alınmış" olarak pazarlayabiliyor. ARM Cortex-M, ESP32 ve RISC-V platformlarında optimize çalışma için kapsamlı mühendislik çalışması yürütülüyor.</p>
+        <div class="trl-badge">Roadmap: 2028 Q2 — nano-core sürüm</div>
+      </div>
+    </div>
+
+    <div id="tab-saas" class="tab-panel">
+      <div class="glass product-content">
+        <h3>On-Premise &amp; SaaS Platformları</h3>
+        <p>Büyük kurumsal müşteriler ve devlet kurumları için verileri kendi sunucularında işlemek isteyenlere yönelik "On-Premise" lisans modeli. Küçük ölçekli veya bulut tabanlı çalışmayı tercih eden müşteriler için yönetilen SaaS platformu. API anahtarları, kullanım istatistikleri ve ödeme işlemleri tek bir panel üzerinden yönetilebiliyor.</p>
+        <div class="trl-badge">Roadmap: 2027 Q2 ve Sonrası</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TECH TABLE -->
+<section style="padding-top: 0;">
+  <div class="container">
+    <div class="section-eyebrow fade-up">04 — Teknik Karşılaştırma</div>
+    <h2 class="section-title fade-up stagger-1">Rakiplere karşı <strong>teknik üstünlük</strong></h2>
+
+    <div class="glass tech-table-wrap fade-up stagger-2">
+      <table>
+        <thead>
+          <tr>
+            <th>Teknik Özellik</th>
+            <th style="color: var(--blue-600);">KSC</th>
+            <th>AES-256</th>
+            <th>SPECK-64/128</th>
+            <th>PRESENT-80</th>
+            <th>ChaCha20</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Çıktı Boyutu (Orijinale Göre)</td>
+            <td class="ksc-col">%5–20 daha küçük / eşit</td>
+            <td>~%100–200 büyük</td>
+            <td>~%0–10 büyük (sabit)</td>
+            <td>~%0–10 büyük (sabit)</td>
+            <td>~%0 büyük (akış)</td>
+          </tr>
+          <tr>
+            <td>Deterministik Yapı</td>
+            <td class="ksc-col">Deterministik değil ✓</td>
+            <td>Deterministik</td>
+            <td>Deterministik</td>
+            <td>Deterministik</td>
+            <td>Deterministik</td>
+          </tr>
+          <tr>
+            <td>Metadata Gizleme</td>
+            <td class="ksc-col">Var — Kontrollü Gürültü ✓</td>
+            <td>Yok</td>
+            <td>Yok</td>
+            <td>Yok</td>
+            <td>Yok</td>
+          </tr>
+          <tr>
+            <td>Entropi Ayarlanabilirliği</td>
+            <td class="ksc-col">Var ✓</td>
+            <td>Yok</td>
+            <td>Yok</td>
+            <td>Yok</td>
+            <td>Yok</td>
+          </tr>
+          <tr>
+            <td>Kaynak Tüketimi (RAM)</td>
+            <td class="ksc-col">10–20 KB</td>
+            <td>&gt; 60–70 KB</td>
+            <td>0.1–0.2 KB</td>
+            <td>0.1–0.2 KB</td>
+            <td>2–4 KB</td>
+          </tr>
+          <tr>
+            <td>Tersinirlik</td>
+            <td class="ksc-col">Kayıpsız ✓</td>
+            <td>Kayıpsız</td>
+            <td>Kayıpsız</td>
+            <td>Kayıpsız</td>
+            <td>Kayıpsız</td>
+          </tr>
+          <tr>
+            <td>Hedef Platformlar</td>
+            <td class="ksc-col">Her Platform / Kaynak Kısıtlı</td>
+            <td>Her Platform</td>
+            <td>Kaynak Kısıtlı</td>
+            <td>Kaynak Kısıtlı</td>
+            <td>Her Platform</td>
+          </tr>
+          <tr>
+            <td>Anahtar Uzunluğu</td>
+            <td class="ksc-col">Parametre Tabanlı</td>
+            <td>256 bit</td>
+            <td>128 bit</td>
+            <td>80 bit</td>
+            <td>256 bit</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- MARKET -->
+<section id="market" style="padding-top: 0;">
+  <div class="container">
+    <div class="section-eyebrow fade-up">05 — Pazar Büyüklüğü</div>
+    <h2 class="section-title fade-up stagger-1">Dört büyük pazarın <strong>kesişim noktasında</strong></h2>
+    <p class="section-sub fade-up stagger-2">Siber Güvenlik, IoT Güvenliği, Veri Sıkıştırma ve Gömülü Sistem Güvenliği pazarlarının örtüştüğü segmentte benzersiz konumlanma.</p>
+
+    <div class="market-grid">
+      <div class="glass market-card fade-up stagger-1">
+        <div class="market-sector">Siber Güvenlik (Core Market)</div>
+        <div class="market-size"><span>$274</span>Md</div>
+        <div class="market-cagr">CAGR %11.8 → 2030: $478Md</div>
+        <p>Artan siber saldırı sayısı, IoT patlaması, bulut geçişi ve yapay zeka destekli tehditler büyümeyi sürüklüyor. The Business Research Company & MarketsandMarkets 2026 raporları.</p>
+      </div>
+      <div class="glass market-card fade-up stagger-2">
+        <div class="market-sector">IoT Güvenlik Pazarı</div>
+        <div class="market-size"><span>$11.2</span>Md</div>
+        <div class="market-cagr">CAGR %32 → 2030: $45.1Md</div>
+        <p>IoT cihaz sayısının milyarları bulmasıyla güvenlik pazarının en hızlı büyüyen segmenti. Kritik altyapılar, akıllı şehirler ve AI güvenliği ihtiyaçlarıyla tetikleniyor.</p>
+      </div>
+      <div class="glass market-card fade-up stagger-3">
+        <div class="market-sector">Veri Sıkıştırma Yazılımları</div>
+        <div class="market-size"><span>$1.5</span>Md</div>
+        <div class="market-cagr">CAGR %6–7 → 2030: $2.5Md</div>
+        <p>Bulut veri merkezlerinde alan optimizasyonu, medya-analitik patlaması ve yapay zeka modellerinin devasa veri setlerine duyduğu ihtiyaç büyümeyi sürüklüyor.</p>
+      </div>
+      <div class="glass market-card fade-up stagger-4">
+        <div class="market-sector">Gömülü Sistem Güvenliği</div>
+        <div class="market-size"><span>$10</span>Md</div>
+        <div class="market-cagr">CAGR %6–11 → 2030: $12–15Md</div>
+        <p>Uç bilişim, otonom araçlar, endüstriyel kontrol sistemleri ve tıbbi cihazları kapsayan hızlı büyüyen pazar. KSC'nin yazılım tabanlı olması büyük rekabet avantajı sağlıyor.</p>
+      </div>
+    </div>
+
+    <div class="glass tam-block fade-up stagger-3">
+      <div class="tam-left">
+        <h3>Toplam Erişilebilir Pazar (TAM)</h3>
+        <div class="tam-val"><span>$150</span>Md+</div>
+        <div style="font-size:13px; color:var(--gray-400); margin-top:6px;">2030 projeksiyonu</div>
+      </div>
+      <div class="tam-right">
+        İlk 3–5 yıllık hedeflenen pazar penetrasyonu %0.1–%1 arasında. Bu oran bile yıllık on milyonlarca dolarlık gelir potansiyeli anlamına geliyor. 2025 TAM tahmini: $40–50 milyar dolar.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- REVENUE MODEL -->
+<section style="padding-top: 0;">
+  <div class="container">
+    <div class="section-eyebrow fade-up">06 — Gelir Modeli</div>
+    <h2 class="section-title fade-up stagger-1">Müşteri segmentlerine özel <strong>çok katmanlı gelir</strong></h2>
+
+    <div class="revenue-grid">
+      <div class="glass revenue-card fade-up stagger-1">
+        <div class="rev-tier">
+          <div class="rev-dot" style="background: var(--gray-300, #ccc)"></div>
+          <div class="rev-tier-name">Freemium</div>
+        </div>
+        <h3>Geliştirici / Açık Kaynak</h3>
+        <div class="rev-price">Ücretsiz</div>
+        <p>Temel kütüphane belirli kullanım sınırına kadar ücretsiz. Ekosistemin büyümesi ve ürün farkındalığı için. Tek çekirdek, düşük katman sayısı veya dosya boyutu kısıtlamaları içeriyor.</p>
+      </div>
+      <div class="glass revenue-card fade-up stagger-2">
+        <div class="rev-tier">
+          <div class="rev-dot" style="background: var(--blue-400)"></div>
+          <div class="rev-tier-name">Pro / Takım</div>
+        </div>
+        <h3>Geliştirici & Küçük Ekipler</h3>
+        <div class="rev-price">$49–<span style="font-weight:500;color:var(--blue-500)">$199</span>/ay</div>
+        <p>Daha hızlı işlem, yüksek katman sayısı ve ticari lisanslama için. Kullanım bazlı (API çağrısı, işlenen veri miktarı) ve yıllık abonelik modeli. Yazılım şirketleri ve üniversiteler hedef.</p>
+      </div>
+      <div class="glass revenue-card fade-up stagger-3">
+        <div class="rev-tier">
+          <div class="rev-dot" style="background: var(--blue-600)"></div>
+          <div class="rev-tier-name">Kurumsal</div>
+        </div>
+        <h3>Büyük Kurumlar</h3>
+        <div class="rev-price">Özel</div>
+        <p>Bankalar, sigortacılar, telekom operatörleri ve devlet kurumları için özel fiyatlandırma. Yıllık sabit ücret veya 3–5 yıllık sözleşmeler. En yüksek marjlı segment; tam destek ve özel eğitimler dahil.</p>
+      </div>
+    </div>
+
+    <div class="revenue-row-2">
+      <div class="glass revenue-card fade-up stagger-1">
+        <div class="rev-tier">
+          <div class="rev-dot" style="background: #2c3240"></div>
+          <div class="rev-tier-name">Savunma / Kritik Altyapı</div>
+        </div>
+        <h3>Proje Bazlı Özel Sözleşmeler</h3>
+        <div class="rev-price">$1M+</div>
+        <p>Savunma sanayi, havacılık ve kritik altyapı için kaynak kodu teslimini içeren proje bazlı özel lisans modelleri. Birkaç yıl süren Ar-Ge ve entegrasyon projelerini kapsayan, uzun vadeli istikrarlı gelir kaynağı.</p>
+      </div>
+      <div class="glass revenue-card fade-up stagger-2">
+        <div class="rev-tier">
+          <div class="rev-dot" style="background: var(--blue-200)"></div>
+          <div class="rev-tier-name">Toplu Lisans / OEM</div>
+        </div>
+        <h3>Donanım Üreticileri</h3>
+        <div class="rev-price">$0.10–<span style="font-weight:500;color:var(--blue-500)">$1.00</span>/cihaz</div>
+        <p>IoT cihaz üreticilerinin her cihaz için lisans satın aldığı toplu model. Düşük birim fiyatına karşın milyonlarca cihaz hacmiyle yıllık on milyonlarca dolar potansiyeli. KSC'nin stratejik dağıtım kanalı.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FINANCIALS -->
+<section id="financials" style="padding-top: 0;">
+  <div class="container">
+    <div class="section-eyebrow fade-up">07 — Finansal Projeksiyon</div>
+    <h2 class="section-title fade-up stagger-1">5 yıllık <strong>büyüme tablosu</strong></h2>
+
+    <div class="glass fin-table-wrap fade-up stagger-2">
+      <table>
+        <thead>
+          <tr>
+            <th>Yıl</th>
+            <th>Geliştirici (Pro)</th>
+            <th>Kurumsal</th>
+            <th>Savunma / Kritik</th>
+            <th>Toplu Lisans (OEM)</th>
+            <th style="color:var(--blue-600)">Toplam Gelir</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Yıl 1 (2027)</td>
+            <td>$150k</td>
+            <td>$350k</td>
+            <td>—</td>
+            <td>—</td>
+            <td class="ksc-col">$500k</td>
+          </tr>
+          <tr>
+            <td>Yıl 2 (2028)</td>
+            <td>$750k</td>
+            <td>$2.25M</td>
+            <td>$1M</td>
+            <td>—</td>
+            <td class="ksc-col">$4M</td>
+          </tr>
+          <tr>
+            <td>Yıl 3 (2029)</td>
+            <td>$1.5M</td>
+            <td>$7.5M</td>
+            <td>$3M</td>
+            <td>$1M</td>
+            <td class="ksc-col">$13M</td>
+          </tr>
+          <tr>
+            <td>Yıl 4 (2030)</td>
+            <td>$2M</td>
+            <td>$20M</td>
+            <td>$8M</td>
+            <td>$5M</td>
+            <td class="ksc-col">$35M</td>
+          </tr>
+          <tr>
+            <td>Yıl 5 (2031)</td>
+            <td>$3M</td>
+            <td>$40M</td>
+            <td>$20M</td>
+            <td>$17M</td>
+            <td class="ksc-col">$80M</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="fin-highlights">
+      <div class="glass fin-card fade-up stagger-1">
+        <div class="fin-label">Break-Even</div>
+        <div class="fin-val"><span>2029</span></div>
+        <div class="fin-note">Q1–Q2, ~$2–3M net kâr</div>
+      </div>
+      <div class="glass fin-card fade-up stagger-2">
+        <div class="fin-label">Yıl 5 Net Kâr Marjı</div>
+        <div class="fin-val">%<span>50</span></div>
+        <div class="fin-note">$40M net kâr / $80M gelir</div>
+      </div>
+      <div class="glass fin-card fade-up stagger-3">
+        <div class="fin-label">Hedef Değerleme (Y5)</div>
+        <div class="fin-val"><span>$1</span>Md</div>
+        <div class="fin-note">$500M – $1B aralığı</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ROADMAP -->
+<section id="roadmap" style="padding-top: 0;">
+  <div class="container">
+    <div class="section-eyebrow fade-up">08 — Yol Haritası</div>
+    <h2 class="section-title fade-up stagger-1">Ticarileşme ve büyüme <strong>kilometre taşları</strong></h2>
+
+    <div class="glass" style="padding: 40px 48px;">
+      <div class="roadmap-list">
+
+        <div class="roadmap-item fade-up">
+          <div class="rm-period">2025–2026 H1</div>
+          <div class="rm-dot"></div>
+          <div class="rm-content">
+            <div class="rm-phase">Mevcut Durum</div>
+            <h3>Teorik Temel &amp; Prototip</h3>
+            <ul class="rm-bullets">
+              <li>Algoritma teorik temelleri atıldı</li>
+              <li>Prototip CLI aracı geliştirildi</li>
+              <li>İlk laboratuvar ortamı testleri tamamlandı</li>
+              <li>TRL 3 seviyesinde bulunuluyor</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="roadmap-item fade-up stagger-1">
+          <div class="rm-period">2026 Q3–2027 Q1</div>
+          <div class="rm-dot"></div>
+          <div class="rm-content">
+            <div class="rm-phase">Pre-Seed</div>
+            <h3>Ön Ticari Hazırlık</h3>
+            <ul class="rm-bullets">
+              <li>Patent başvuru sürecinin başlatılması</li>
+              <li>C, C++, Rust ve Python SDK'lerin geliştirilmesi</li>
+              <li>Kapsamlı teknik dökümantasyon</li>
+              <li>İlk 5–10 pilot müşteri anlaşması</li>
+              <li>Minimum Ölçeklenebilir Ürün (MVP) geliştirme</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="roadmap-item fade-up stagger-2">
+          <div class="rm-period">2027 Q2–2028 Q1</div>
+          <div class="rm-dot"></div>
+          <div class="rm-content">
+            <div class="rm-phase">Seed</div>
+            <h3>Ticari Lansman</h3>
+            <ul class="rm-bullets">
+              <li>"Pro" ve "Kurumsal" sürümlerin piyasaya sürülmesi</li>
+              <li>İlk 100 ödeme yapan müşteriye ulaşma</li>
+              <li>GUI arayüzü (Windows, macOS, Linux) tamamlanması</li>
+              <li>Savunma sanayi için onaylı ilk prototip teslimatı</li>
+              <li>Yıllık gelir: $1M hedefi</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="roadmap-item fade-up stagger-3">
+          <div class="rm-period">2028 Q2–2029 Q1</div>
+          <div class="rm-dot"></div>
+          <div class="rm-content">
+            <div class="rm-phase">Seri A</div>
+            <h3>Uluslararası Açılım</h3>
+            <ul class="rm-bullets">
+              <li>ABD, İngiltere, Almanya, İsrail, Singapur pazarları</li>
+              <li>FIPS 140-3 sertifikasyon sürecinin başlatılması</li>
+              <li>5+ büyük kurumsal müşteri anlaşması</li>
+              <li>IoT "nano-core" sürümünün yayınlanması</li>
+              <li>Yıllık gelir: $5–10M aralığı</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="roadmap-item fade-up stagger-4">
+          <div class="rm-period">2029 Q2–2030 Q1</div>
+          <div class="rm-dot"></div>
+          <div class="rm-content">
+            <div class="rm-phase">Seri B</div>
+            <h3>Devlet &amp; Savunma Sözleşmeleri</h3>
+            <ul class="rm-bullets">
+              <li>Dünya çapında en az 3 büyük hükümet/savunma projesi</li>
+              <li>ML Core sürümü (analitik ve yapay zeka için optimize)</li>
+              <li>Ortalama anlaşma büyüklüğü $250K+</li>
+              <li>Yıllık gelir: $20–30M aralığı</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="roadmap-item fade-up stagger-5">
+          <div class="rm-period">2030+</div>
+          <div class="rm-dot"></div>
+          <div class="rm-content">
+            <div class="rm-phase">Çıkış</div>
+            <h3>Büyüme &amp; Çıkış Stratejileri</h3>
+            <ul class="rm-bullets">
+              <li>Satın alınma: CrowdStrike, Palo Alto Networks veya benzeri</li>
+              <li>Alternatif: Borsaya açılma (IPO)</li>
+              <li>Endüstri standardı olma hedefi</li>
+              <li>Yıllık gelir: $100M seviyesi</li>
+            </ul>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- COMPETITOR -->
+<section style="padding-top: 0;">
+  <div class="container">
+    <div class="section-eyebrow fade-up">09 — Rakip Analizi</div>
+    <h2 class="section-title fade-up stagger-1">Doğrudan rakip yok — <strong>farklı bir sınıf</strong></h2>
+    <p class="section-sub fade-up stagger-2">KSC, mevcut çözümlerin hiçbirinin sunmadığı değer önerisiyle pazara giriyor. Rakiplerini tamamlayan, onların yetersiz kaldığı noktalarda çözüm üreten bir katman olarak konumlanıyor.</p>
+
+    <div class="comp-grid">
+      <div class="glass comp-card fade-up stagger-1">
+        <div class="comp-tag">Geleneksel Şifreleme</div>
+        <h3>AES, RSA, ChaCha20</h3>
+        <p>Güvenlik camiasının altın standardı. Kırılması neredeyse imkansız algoritmalar — ancak çıktı boyutunu küçültemezler, deterministik yapıdadırlar ve metadata sızdırırlar. KSC bu ürünlere rakip değil; onların bulunduğu yerde ek katman, bulunmadığı yerde tek çözüm.</p>
+      </div>
+      <div class="glass comp-card fade-up stagger-2">
+        <div class="comp-tag">Hafif Şifreleme</div>
+        <h3>SIMON, SPECK, PRESENT</h3>
+        <p>IoT ve gömülü sistemler için tasarlanmış, 0.1–0.2 KB RAM ile çalışabilen alternatifler. Ancak büyük dezavantajları var: boyutu küçültemiyorlar, deterministik yapıdalar ve metadata gizleme özellikleri yok. KSC, 10–20 KB RAM'e karşın çok daha yetenekli bir profil sunuyor.</p>
+      </div>
+      <div class="glass comp-card fade-up stagger-3">
+        <div class="comp-tag">Sıkıştırma Araçları</div>
+        <h3>7-Zip, WinRAR, gzip</h3>
+        <p>Yalnızca boyut küçültmeye odaklanıyor; hiçbir şifreleme veya güvenlik özelliği sunmuyorlar. KSC, bu araçların işlevine şifreleme özelliğini ekleyerek tek araçla iki ihtiyacı karşılıyor: küçült ve koru.</p>
+      </div>
+      <div class="glass comp-card fade-up stagger-4">
+        <div class="comp-tag">Donanımsal Güvenlik</div>
+        <h3>HSM, TPM Modülleri</h3>
+        <p>Kriptografik anahtarları ve işlemleri donanım seviyesinde koruyan son derece güvenli cihazlar. KSC yazılım tabanlı olduğu için bunlarla doğrudan rekabet etmiyor; aksine tamamlayıcı rol üstleniyor. HSM olmayan milyarlarca IoT cihazına yazılımsal güvenlik getiriyor.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- INVESTMENT -->
+<section id="investment" style="padding-top: 0;">
+  <div class="container">
+    <div class="section-eyebrow fade-up">10 — Yatırım</div>
+    <h2 class="section-title fade-up stagger-1">Stratejik yatırım <strong>turu</strong></h2>
+
+    <div class="glass inv-hero fade-up stagger-1">
+      <h2>Talep Edilen Yatırım</h2>
+      <div class="inv-amount"><span>$6.5</span>M</div>
+      <div class="inv-note">24–36 aylık büyüme planını hayata geçirmek için · Yatırım sonrası değerleme: $30–40M</div>
+    </div>
+
+    <div class="inv-use-grid">
+      <div class="glass inv-use-card fade-up stagger-1">
+        <div class="inv-pct">%35</div>
+        <div class="inv-use-text">
+          <h4>Algoritma Geliştirme &amp; Sertifikasyon</h4>
+          <p>~$2.275.000 — Patent başvuruları, FIPS 140-3 sertifikası, Native C/Rust/Python SDK geliştirme, güvenlik denetimleri.</p>
+        </div>
+      </div>
+      <div class="glass inv-use-card fade-up stagger-2">
+        <div class="inv-pct">%30</div>
+        <div class="inv-use-text">
+          <h4>Pazar Girişi (Go-to-Market)</h4>
+          <p>~$1.950.000 — ABD, AB, Körfez ve Türkiye'de satış ekibi kurulumu, pazarlama, fuarlar, ilk pilot anlaşmalar.</p>
+        </div>
+      </div>
+      <div class="glass inv-use-card fade-up stagger-3">
+        <div class="inv-pct">%20</div>
+        <div class="inv-use-text">
+          <h4>Gömülü Sistem &amp; OEM Entegrasyonu</h4>
+          <p>~$1.300.000 — ARM Cortex-M, ESP32, RISC-V optimizasyonu, gömülü sistem mühendisliği, OEM özel entegrasyonlar.</p>
+        </div>
+      </div>
+      <div class="glass inv-use-card fade-up stagger-4">
+        <div class="inv-pct">%15</div>
+        <div class="inv-use-text">
+          <h4>İş Geliştirme &amp; Yönetim</h4>
+          <p>~$975.000 — Yasal, muhasebe, ofis giderleri, yönetim ekibi maaşları, acil durum fonu.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="roi-grid">
+      <div class="glass roi-card fade-up stagger-1">
+        <div class="roi-label">Yatırım Sonrası Değerleme</div>
+        <div class="roi-val">$<span>30–40</span>M</div>
+      </div>
+      <div class="glass roi-card fade-up stagger-2">
+        <div class="roi-label">5. Yıl Net Kâr</div>
+        <div class="roi-val">$<span>40</span>M</div>
+      </div>
+      <div class="glass roi-card fade-up stagger-3">
+        <div class="roi-label">Melek Yatırımcı ROI</div>
+        <div class="roi-val"><span>10–30</span>x</div>
+      </div>
+      <div class="glass roi-card fade-up stagger-4">
+        <div class="roi-label">VC Yatırımcı ROI</div>
+        <div class="roi-val"><span>5–15</span>x</div>
+      </div>
+    </div>
+
+    <div class="glass" style="padding: 36px 40px; margin-top: 24px;" class="fade-up">
+      <div class="section-eyebrow" style="margin-bottom: 20px;">Hedeflenen Yatırımcı Profili</div>
+      <div style="display: grid; grid-template-columns: repeat(2,1fr); gap: 16px;">
+        <div style="display:flex; gap:12px; align-items:flex-start;">
+          <div style="width:6px;height:6px;border-radius:50%;background:var(--blue-400);flex-shrink:0;margin-top:7px;"></div>
+          <div style="font-size:14px;font-weight:300;color:var(--gray-600);line-height:1.6;">Savunma, havacılık, siber güvenlik veya derin teknoloji odaklı girişim sermayesi (VC) fonları</div>
+        </div>
+        <div style="display:flex; gap:12px; align-items:flex-start;">
+          <div style="width:6px;height:6px;border-radius:50%;background:var(--blue-400);flex-shrink:0;margin-top:7px;"></div>
+          <div style="font-size:14px;font-weight:300;color:var(--gray-600);line-height:1.6;">IoT veya gömülü sistem alanlarında portföy şirketleri olan VC'ler</div>
+        </div>
+        <div style="display:flex; gap:12px; align-items:flex-start;">
+          <div style="width:6px;height:6px;border-radius:50%;background:var(--blue-400);flex-shrink:0;margin-top:7px;"></div>
+          <div style="font-size:14px;font-weight:300;color:var(--gray-600);line-height:1.6;">Bulut bilişim, veri depolama veya siber güvenlik alanlarında stratejik yatırımlar yapan şirketler</div>
+        </div>
+        <div style="display:flex; gap:12px; align-items:flex-start;">
+          <div style="width:6px;height:6px;border-radius:50%;background:var(--blue-400);flex-shrink:0;margin-top:7px;"></div>
+          <div style="font-size:14px;font-weight:300;color:var(--gray-600);line-height:1.6;">Teknoloji transfer ofisleri ve inovasyon fonları</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">KSC</div>
+  <div class="footer-tagline">Kontrollü Sıkıştırma ile Entropi Artırımlı Veri Koruma Teknolojisi · 2026</div>
+</footer>
+
+</div><!-- /.wrapper -->
+
+<script>
+  // Tab switching
+  function showTab(id) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + id).classList.add('active');
+    event.target.classList.add('active');
+  }
+
+  // Scroll animations
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+      }
+    });
+  }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+
+  document.querySelectorAll('.fade-up').forEach(el => observer.observe(el));
+
+  // Smooth scroll
+  document.querySelectorAll('a[href^="#"]').forEach(a => {
+    a.addEventListener('click', e => {
+      e.preventDefault();
+      const target = document.querySelector(a.getAttribute('href'));
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+</script>
+
+</body>
+</html>
